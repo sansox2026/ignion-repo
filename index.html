@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Ignion — Financial Reporting</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  --navy:#0f2740; --navy2:#163450; --teal:#1f7a8c; --teal-d:#155e6d;
+  --bg:#f4f6f8; --card:#ffffff; --line:#e2e8ec; --ink:#1a2b3a; --muted:#6a7c89;
+  --good:#1a8c5a; --good-bg:#e6f4ec; --bad:#c0392b; --bad-bg:#fbeae8; --neutral:#52646f;
+  --shadow:0 1px 2px rgba(15,39,64,.06),0 4px 16px rgba(15,39,64,.05);
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit;font-size:14px}
+.hidden{display:none!important}
+
+/* ---------- Login ---------- */
+#login{position:fixed;inset:0;background:linear-gradient(135deg,var(--navy),var(--teal-d));display:flex;align-items:center;justify-content:center;z-index:100}
+.login-card{background:#fff;border-radius:14px;padding:34px 32px;width:360px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.login-card h1{margin:0 0 2px;font-size:20px;color:var(--navy)}
+.login-card .sub{color:var(--muted);font-size:13px;margin-bottom:22px}
+.login-card label{display:block;font-size:12px;font-weight:600;color:var(--navy);margin:12px 0 5px}
+.login-card input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px}
+.login-card button{width:100%;margin-top:20px;background:var(--teal);color:#fff;border:0;padding:12px;border-radius:8px;font-weight:600;font-size:14px}
+.login-card button:hover{background:var(--teal-d)}
+.login-err{color:var(--bad);font-size:12.5px;margin-top:12px;min-height:16px}
+.brandmark{width:40px;height:40px;border-radius:9px;background:var(--teal);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;margin-bottom:14px}
+
+/* ---------- Shell ---------- */
+header{background:var(--navy);color:#fff;padding:0 22px;display:flex;align-items:center;gap:18px;height:60px;position:sticky;top:0;z-index:40}
+header .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;letter-spacing:.2px}
+header .logo .mk{width:30px;height:30px;border-radius:7px;background:var(--teal);display:flex;align-items:center;justify-content:center;font-weight:800}
+header .spacer{flex:1}
+.control{display:flex;align-items:center;gap:7px}
+.control label{font-size:11px;color:#9fb4c4;text-transform:uppercase;letter-spacing:.5px}
+header select{background:var(--navy2);color:#fff;border:1px solid #2a4660;border-radius:7px;padding:7px 9px;font-weight:600}
+.rolebadge{font-size:11px;font-weight:700;padding:5px 10px;border-radius:20px;text-transform:uppercase;letter-spacing:.5px}
+.role-editor{background:var(--teal)}
+.role-viewer{background:#3a536b}
+.logout{background:transparent;border:1px solid #2a4660;color:#cdd9e2;border-radius:7px;padding:7px 11px;font-size:12px}
+.logout:hover{background:var(--navy2)}
+
+nav{background:#fff;border-bottom:1px solid var(--line);padding:0 16px;display:flex;gap:2px;position:sticky;top:60px;z-index:30;overflow-x:auto}
+nav button{background:none;border:0;padding:14px 16px;font-size:13.5px;font-weight:600;color:var(--muted);border-bottom:3px solid transparent;white-space:nowrap}
+nav button:hover{color:var(--navy)}
+nav button.active{color:var(--teal);border-bottom-color:var(--teal)}
+
+main{max-width:1180px;margin:0 auto;padding:26px 22px 80px}
+.page-title{font-size:20px;font-weight:700;color:var(--navy);margin:0 0 2px}
+.page-sub{color:var(--muted);font-size:13px;margin-bottom:20px}
+
+/* ---------- Cards / KPIs ---------- */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:22px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-shadow:var(--shadow)}
+.kpi .k-label{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+.kpi .k-val{font-size:26px;font-weight:700;color:var(--navy);margin:6px 0 2px}
+.kpi .k-meta{font-size:12.5px;color:var(--muted)}
+.kpi .k-var{font-weight:700}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;box-shadow:var(--shadow);margin-bottom:18px}
+.card h3{margin:0 0 14px;font-size:15px;color:var(--navy)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:820px){.grid2{grid-template-columns:1fr}}
+
+/* ---------- Tables ---------- */
+table.fin{width:100%;border-collapse:collapse;font-size:13px}
+table.fin th,table.fin td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line)}
+table.fin th:first-child,table.fin td:first-child{text-align:left}
+table.fin thead th{background:var(--navy);color:#fff;font-size:11px;text-transform:uppercase;letter-spacing:.4px;position:sticky;top:0}
+table.fin thead th.grp{background:var(--navy2)}
+table.fin tr.section td{background:#eef3f6;font-weight:700;color:var(--navy);font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+table.fin tr.subtotal td{font-weight:700;background:#f7fafb;color:var(--navy)}
+table.fin td.num{font-variant-numeric:tabular-nums}
+.var-good{color:var(--good);font-weight:600}
+.var-bad{color:var(--bad);font-weight:600}
+.var-neutral{color:var(--neutral)}
+.colsplit{border-left:2px solid #c9d6dd!important}
+
+/* ---------- Forms / entry ---------- */
+.entry-grid{display:grid;grid-template-columns:1fr;gap:0}
+.entry-row{display:grid;grid-template-columns:1fr 150px 150px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.entry-row .lbl{font-size:13px}
+.entry-row.sub{background:#f7fafb;font-weight:700;color:var(--navy);padding:8px 6px;border-radius:6px}
+.entry-row input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:7px;text-align:right;font-variant-numeric:tabular-nums}
+.entry-row .calc{text-align:right;font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums}
+.section-head{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--teal);font-weight:700;margin:18px 0 6px;border-bottom:2px solid var(--line);padding-bottom:5px}
+.entry-head{display:grid;grid-template-columns:1fr 150px 150px;gap:10px;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);font-weight:700;padding-bottom:4px}
+
+textarea.commentary{width:100%;min-height:90px;border:1px solid var(--line);border-radius:8px;padding:11px 13px;resize:vertical;line-height:1.5;background:#fcfdfe}
+textarea.commentary:focus{outline:2px solid var(--teal);border-color:var(--teal)}
+textarea.commentary[readonly]{background:#f7fafb;color:var(--ink)}
+
+.btn{background:var(--teal);color:#fff;border:0;padding:9px 16px;border-radius:8px;font-weight:600;font-size:13px}
+.btn:hover{background:var(--teal-d)}
+.btn.ghost{background:#fff;color:var(--teal);border:1px solid var(--teal)}
+.btn.ghost:hover{background:#eef7f9}
+.btn.danger{background:#fff;color:var(--bad);border:1px solid #e7c3bd}
+.btn.danger:hover{background:var(--bad-bg)}
+.btn.sm{padding:6px 11px;font-size:12px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.muted{color:var(--muted)}
+.pill{display:inline-block;background:#eef3f6;color:var(--navy);border-radius:20px;padding:3px 10px;font-size:11.5px;font-weight:600}
+.savebar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);padding:12px 22px;display:flex;justify-content:flex-end;gap:12px;align-items:center;box-shadow:0 -3px 14px rgba(15,39,64,.06);z-index:35}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:11px 20px;border-radius:9px;font-weight:600;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:90;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(-4px)}
+
+table.list{width:100%;border-collapse:collapse;font-size:13px}
+table.list th,table.list td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line)}
+table.list th{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+.dropzone{border:2px dashed #b8cdd6;border-radius:12px;padding:30px;text-align:center;color:var(--muted);background:#fbfdfe;transition:.15s}
+.dropzone.drag{border-color:var(--teal);background:#eef7f9;color:var(--teal)}
+.empty{text-align:center;color:var(--muted);padding:40px 10px}
+.empty .big{font-size:15px;font-weight:600;color:var(--navy);margin-bottom:6px}
+.note{background:#fff7e6;border:1px solid #f0dca8;color:#7a5a14;border-radius:9px;padding:11px 14px;font-size:12.5px;margin-bottom:16px}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;font-weight:600;color:var(--navy);margin-bottom:5px}
+.field input{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;max-width:320px}
+</style>
+</head>
+<body>
+
+<!-- ================= LOGIN ================= -->
+<div id="login">
+  <div class="login-card">
+    <div class="brandmark">i</div>
+    <h1>Ignion Financial Reporting</h1>
+    <div class="sub">Sign in to view the monthly dashboard.</div>
+    <label>User</label>
+    <input id="li-user" autocomplete="username" placeholder="Your name" />
+    <label>Passcode</label>
+    <input id="li-code" type="password" autocomplete="current-password" placeholder="Passcode" />
+    <button onclick="doLogin()">Sign in</button>
+    <div class="login-err" id="li-err"></div>
+  </div>
+</div>
+
+<!-- ================= APP ================= -->
+<div id="app" class="hidden">
+  <header>
+    <div class="logo"><span class="mk">i</span> Ignion · Reporting</div>
+    <div class="spacer"></div>
+    <div class="control">
+      <label>Period</label>
+      <select id="sel-month" onchange="setMonth(this.value)"></select>
+    </div>
+    <div class="control">
+      <label>Budget</label>
+      <select id="sel-budget" onchange="setBudget(this.value)"></select>
+    </div>
+    <span id="rolebadge" class="rolebadge"></span>
+    <button class="logout" onclick="logout()">Sign out</button>
+  </header>
+
+  <nav id="nav"></nav>
+  <main id="main"></main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+   Chart of accounts (generated) + constants
+   ========================================================= */
+const COA = [{"id": "rev_product", "stmt": "P&L", "section": "Revenue", "line": "Revenue – Product", "kind": "input", "good": "higher"}, {"id": "rev_edl", "stmt": "P&L", "section": "Revenue", "line": "Revenue – EDL", "kind": "input", "good": "higher"}, {"id": "rev_services", "stmt": "P&L", "section": "Revenue", "line": "Revenue – Services/Other", "kind": "input", "good": "higher"}, {"id": "rev_total", "stmt": "P&L", "section": "Revenue", "line": "Total revenue", "kind": "subtotal", "good": "higher", "formula": [["+", "rev_product"], ["+", "rev_edl"], ["+", "rev_services"]]}, {"id": "cogs", "stmt": "P&L", "section": "Gross margin", "line": "COGS", "kind": "input", "good": "lower"}, {"id": "gross_profit", "stmt": "P&L", "section": "Gross margin", "line": "Gross profit", "kind": "subtotal", "good": "higher", "formula": [["+", "rev_total"], ["-", "cogs"]]}, {"id": "opex_sales", "stmt": "P&L", "section": "OPEX", "line": "OPEX – Sales", "kind": "input", "good": "lower"}, {"id": "opex_mktg", "stmt": "P&L", "section": "OPEX", "line": "OPEX – Marketing", "kind": "input", "good": "lower"}, {"id": "opex_ops", "stmt": "P&L", "section": "OPEX", "line": "OPEX – Operations", "kind": "input", "good": "lower"}, {"id": "opex_eng", "stmt": "P&L", "section": "OPEX", "line": "OPEX – Engineering", "kind": "input", "good": "lower"}, {"id": "opex_edl", "stmt": "P&L", "section": "OPEX", "line": "OPEX – EDL", "kind": "input", "good": "lower"}, {"id": "opex_tech", "stmt": "P&L", "section": "OPEX", "line": "OPEX – Technology", "kind": "input", "good": "lower"}, {"id": "opex_ga", "stmt": "P&L", "section": "OPEX", "line": "OPEX – G&A", "kind": "input", "good": "lower"}, {"id": "opex_total", "stmt": "P&L", "section": "OPEX", "line": "Total OPEX", "kind": "subtotal", "good": "lower", "formula": [["+", "opex_sales"], ["+", "opex_mktg"], ["+", "opex_ops"], ["+", "opex_eng"], ["+", "opex_edl"], ["+", "opex_tech"], ["+", "opex_ga"]]}, {"id": "ebitda", "stmt": "P&L", "section": "Result", "line": "EBITDA", "kind": "subtotal", "good": "higher", "formula": [["+", "gross_profit"], ["-", "opex_total"]]}, {"id": "da", "stmt": "P&L", "section": "Result", "line": "Depreciation & amortisation", "kind": "input", "good": "lower"}, {"id": "ebit", "stmt": "P&L", "section": "Result", "line": "EBIT", "kind": "subtotal", "good": "higher", "formula": [["+", "ebitda"], ["-", "da"]]}, {"id": "fin_result", "stmt": "P&L", "section": "Result", "line": "Net financial result", "kind": "input", "good": "higher"}, {"id": "tax", "stmt": "P&L", "section": "Result", "line": "Taxes", "kind": "input", "good": "lower"}, {"id": "net_income", "stmt": "P&L", "section": "Result", "line": "Net income", "kind": "subtotal", "good": "higher", "formula": [["+", "ebit"], ["+", "fin_result"], ["-", "tax"]]}, {"id": "bs_cash", "stmt": "Balance sheet", "section": "Assets", "line": "Cash & equivalents", "kind": "input", "good": ""}, {"id": "bs_ar", "stmt": "Balance sheet", "section": "Assets", "line": "Accounts receivable", "kind": "input", "good": ""}, {"id": "bs_inv", "stmt": "Balance sheet", "section": "Assets", "line": "Inventory", "kind": "input", "good": ""}, {"id": "bs_oca", "stmt": "Balance sheet", "section": "Assets", "line": "Other current assets", "kind": "input", "good": ""}, {"id": "bs_ppe", "stmt": "Balance sheet", "section": "Assets", "line": "Property, plant & equipment", "kind": "input", "good": ""}, {"id": "bs_intang", "stmt": "Balance sheet", "section": "Assets", "line": "Intangible assets", "kind": "input", "good": ""}, {"id": "bs_onca", "stmt": "Balance sheet", "section": "Assets", "line": "Other non-current assets", "kind": "input", "good": ""}, {"id": "bs_assets", "stmt": "Balance sheet", "section": "Assets", "line": "Total assets", "kind": "subtotal", "good": "", "formula": [["+", "bs_cash"], ["+", "bs_ar"], ["+", "bs_inv"], ["+", "bs_oca"], ["+", "bs_ppe"], ["+", "bs_intang"], ["+", "bs_onca"]]}, {"id": "bs_ap", "stmt": "Balance sheet", "section": "Liabilities", "line": "Accounts payable", "kind": "input", "good": ""}, {"id": "bs_stdebt", "stmt": "Balance sheet", "section": "Liabilities", "line": "Short-term debt", "kind": "input", "good": ""}, {"id": "bs_ocl", "stmt": "Balance sheet", "section": "Liabilities", "line": "Other current liabilities", "kind": "input", "good": ""}, {"id": "bs_ltdebt", "stmt": "Balance sheet", "section": "Liabilities", "line": "Long-term debt", "kind": "input", "good": ""}, {"id": "bs_oncl", "stmt": "Balance sheet", "section": "Liabilities", "line": "Other non-current liab.", "kind": "input", "good": ""}, {"id": "bs_liab", "stmt": "Balance sheet", "section": "Liabilities", "line": "Total liabilities", "kind": "subtotal", "good": "", "formula": [["+", "bs_ap"], ["+", "bs_stdebt"], ["+", "bs_ocl"], ["+", "bs_ltdebt"], ["+", "bs_oncl"]]}, {"id": "bs_capital", "stmt": "Balance sheet", "section": "Equity", "line": "Share capital", "kind": "input", "good": ""}, {"id": "bs_reserves", "stmt": "Balance sheet", "section": "Equity", "line": "Reserves / retained earnings", "kind": "input", "good": ""}, {"id": "bs_result", "stmt": "Balance sheet", "section": "Equity", "line": "Result for the period", "kind": "input", "good": ""}, {"id": "bs_equity", "stmt": "Balance sheet", "section": "Equity", "line": "Total equity", "kind": "subtotal", "good": "", "formula": [["+", "bs_capital"], ["+", "bs_reserves"], ["+", "bs_result"]]}, {"id": "cf_open", "stmt": "Cash flow", "section": "Cash flow", "line": "Opening cash", "kind": "input", "good": ""}, {"id": "cf_op", "stmt": "Cash flow", "section": "Cash flow", "line": "Operating cash flow", "kind": "input", "good": "higher"}, {"id": "cf_inv", "stmt": "Cash flow", "section": "Cash flow", "line": "Investing cash flow", "kind": "input", "good": "higher"}, {"id": "cf_fin", "stmt": "Cash flow", "section": "Cash flow", "line": "Financing cash flow", "kind": "input", "good": "higher"}, {"id": "cf_net", "stmt": "Cash flow", "section": "Cash flow", "line": "Net change in cash", "kind": "subtotal", "good": "higher", "formula": [["+", "cf_op"], ["+", "cf_inv"], ["+", "cf_fin"]]}, {"id": "cf_close", "stmt": "Cash flow", "section": "Cash flow", "line": "Closing cash", "kind": "subtotal", "good": "higher", "formula": [["+", "cf_open"], ["+", "cf_op"], ["+", "cf_inv"], ["+", "cf_fin"]]}];
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const BY_ID = Object.fromEntries(COA.map(c=>[c.id,c]));
+const STMTS = ["P&L","Balance sheet","Cash flow"];
+const STORE_KEY = "ignion_reporting_v1";
+
+/* aggregation type: how a line rolls up to YTD */
+function aggType(id){
+  const c = BY_ID[id];
+  if(!c) return "flow";
+  if(c.stmt==="Balance sheet") return "stock";   // point-in-time
+  if(id==="cf_open") return "open";               // opening of the year
+  return "flow";                                   // P&L + CF flows + closing(computed)
+}
+
+/* =========================================================
+   State
+   ========================================================= */
+let DB = loadDB();
+let ROLE = null;       // 'editor' | 'viewer'
+let USER = null;
+let MONTH = (DB.settings.lastMonth ?? 3); // default April (index 3)
+let TAB = "overview";
+let charts = {};
+
+function defaultDB(){
+  return {
+    settings:{ fyLabel:"FY2026", unit:"€'000", lastMonth:3 },
+    editors:[ {user:"Xavier", code:"ignion"}, {user:"Controller", code:"controller"} ],
+    viewers:[],
+    budgets:[],            // {id,name,uploadedAt,values:{lineId:[12]}}
+    activeBudgetId:null,
+    actuals:{},            // { "<fy>:<m>": { lineId: value } }
+    commentary:{}          // { key: text }
+  };
+}
+function loadDB(){
+  try{ const raw = localStorage.getItem(STORE_KEY); if(raw){ return Object.assign(defaultDB(), JSON.parse(raw)); } }catch(e){}
+  return defaultDB();
+}
+function saveDB(){ localStorage.setItem(STORE_KEY, JSON.stringify(DB)); }
+
+/* =========================================================
+   Auth (client-side gate — see README on security)
+   ========================================================= */
+function doLogin(){
+  const u = document.getElementById("li-user").value.trim();
+  const c = document.getElementById("li-code").value;
+  const err = document.getElementById("li-err");
+  const ed = DB.editors.find(x=>x.user.toLowerCase()===u.toLowerCase() && x.code===c);
+  const vw = DB.viewers.find(x=>x.user.toLowerCase()===u.toLowerCase() && x.code===c);
+  if(ed){ ROLE="editor"; USER=ed.user; }
+  else if(vw){ ROLE="viewer"; USER=vw.user; }
+  else { err.textContent = "Wrong user or passcode."; return; }
+  sessionStorage.setItem("ignion_session", JSON.stringify({user:USER,role:ROLE}));
+  startApp();
+}
+function logout(){ sessionStorage.removeItem("ignion_session"); location.reload(); }
+function restoreSession(){
+  try{
+    const s = JSON.parse(sessionStorage.getItem("ignion_session"));
+    if(s && s.user){ USER=s.user; ROLE=s.role; return true; }
+  }catch(e){}
+  return false;
+}
+const isEditor = ()=> ROLE==="editor";
+
+/* =========================================================
+   Computation engine
+   ========================================================= */
+function fyKey(m){ return DB.settings.fyLabel + ":" + m; }
+function actualRaw(id,m){ const o=DB.actuals[fyKey(m)]; return o && o[id]!=null ? Number(o[id]) : 0; }
+function budgetVals(){ const b=DB.budgets.find(x=>x.id===DB.activeBudgetId); return b?b.values:null; }
+function budgetRaw(id,m){ const v=budgetVals(); return v && v[id] && v[id][m]!=null ? Number(v[id][m]) : 0; }
+
+// value of a line for a scope. src: 'actual'|'budget'. scope: 'month'|'ytd'
+function val(id, src, scope){
+  const c = BY_ID[id];
+  const raw = src==="actual" ? actualRaw : budgetRaw;
+  if(c.kind==="subtotal"){
+    return c.formula.reduce((acc,[op,cid])=>{
+      const v = val(cid, src, scope);
+      return op==="+" ? acc+v : acc-v;
+    },0);
+  }
+  // input line
+  if(scope==="month") return raw(id, MONTH);
+  const agg = aggType(id);
+  if(agg==="stock") return raw(id, MONTH);
+  if(agg==="open")  return raw(id, 0);
+  // flow
+  let s=0; for(let m=0;m<=MONTH;m++) s+=raw(id,m); return s;
+}
+
+function variance(id,scope){ return val(id,"actual",scope) - val(id,"budget",scope); }
+function varClass(id,v){
+  const good = BY_ID[id].good;
+  if(!good) return "var-neutral";
+  if(Math.abs(v) < 0.5) return "var-neutral";
+  const fav = good==="higher" ? v>0 : v<0;
+  return fav ? "var-good" : "var-bad";
+}
+
+/* =========================================================
+   Formatting
+   ========================================================= */
+function fmt(n){
+  if(n==null || isNaN(n)) return "–";
+  const r = Math.round(n);
+  return r.toLocaleString("en-US");
+}
+function fmtSigned(n){ if(n==null||isNaN(n)) return "–"; const r=Math.round(n); return (r>0?"+":"")+r.toLocaleString("en-US"); }
+function fmtPct(a,b){ if(!b) return "–"; const p=(a/Math.abs(b))*100; return (p>0?"+":"")+p.toFixed(0)+"%"; }
+
+/* =========================================================
+   Rendering — shell
+   ========================================================= */
+const TABS = [
+  {id:"overview", label:"Overview"},
+  {id:"pnl",      label:"P&L"},
+  {id:"bs",       label:"Balance sheet"},
+  {id:"cf",       label:"Cash flow"},
+  {id:"bridge",   label:"Cash bridge"},
+  {id:"actuals",  label:"Enter actuals", editor:true},
+  {id:"budgets",  label:"Budgets", editor:true},
+  {id:"settings", label:"Settings", editor:true},
+];
+
+function startApp(){
+  document.getElementById("login").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
+  const rb = document.getElementById("rolebadge");
+  rb.textContent = USER + " · " + (isEditor()?"Editor":"Read only");
+  rb.className = "rolebadge " + (isEditor()?"role-editor":"role-viewer");
+  buildMonthSelect(); buildBudgetSelect(); buildNav();
+  render();
+}
+function buildNav(){
+  const nav=document.getElementById("nav"); nav.innerHTML="";
+  TABS.filter(t=>!t.editor || isEditor()).forEach(t=>{
+    const b=document.createElement("button");
+    b.textContent=t.label; b.className=(t.id===TAB?"active":"");
+    b.onclick=()=>{TAB=t.id;buildNav();render();};
+    nav.appendChild(b);
+  });
+}
+function buildMonthSelect(){
+  const s=document.getElementById("sel-month"); s.innerHTML="";
+  MONTHS.forEach((m,i)=>{ const o=document.createElement("option"); o.value=i; o.textContent=m+" "+DB.settings.fyLabel.replace(/[^0-9]/g,""); s.appendChild(o); });
+  s.value=MONTH;
+}
+function setMonth(v){ MONTH=Number(v); DB.settings.lastMonth=MONTH; saveDB(); render(); }
+function buildBudgetSelect(){
+  const s=document.getElementById("sel-budget"); s.innerHTML="";
+  if(!DB.budgets.length){ const o=document.createElement("option"); o.textContent="No budget"; o.value=""; s.appendChild(o); return; }
+  DB.budgets.forEach(b=>{ const o=document.createElement("option"); o.value=b.id; o.textContent=b.name; s.appendChild(o); });
+  s.value=DB.activeBudgetId||DB.budgets[0].id;
+}
+function setBudget(v){ DB.activeBudgetId=v; saveDB(); render(); }
+
+function toast(msg){ const t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),1800); }
+
+function render(){
+  Object.values(charts).forEach(c=>{try{c.destroy()}catch(e){}}); charts={};
+  const main=document.getElementById("main");
+  if(["overview","pnl","bs","cf","bridge"].includes(TAB) && !DB.budgets.length && !hasAnyActuals()){
+    main.innerHTML = emptyState(); return;
+  }
+  if(TAB==="overview") main.innerHTML=viewOverview();
+  else if(TAB==="pnl") main.innerHTML=viewStatement("P&L","P&L statement","cmt_pnl");
+  else if(TAB==="bs") main.innerHTML=viewStatement("Balance sheet","Balance sheet","cmt_bs");
+  else if(TAB==="cf") main.innerHTML=viewStatement("Cash flow","Cash flow statement","cmt_cf");
+  else if(TAB==="bridge") main.innerHTML=viewBridge();
+  else if(TAB==="actuals") main.innerHTML=viewActuals();
+  else if(TAB==="budgets") main.innerHTML=viewBudgets();
+  else if(TAB==="settings") main.innerHTML=viewSettings();
+  afterRender();
+}
+function hasAnyActuals(){ return Object.keys(DB.actuals).length>0; }
+function emptyState(){
+  return `<div class="card"><div class="empty">
+    <div class="big">No data yet</div>
+    ${isEditor()
+      ? `Upload a budget under <b>Budgets</b>, then key this month's figures under <b>Enter actuals</b>. The dashboard builds itself from there.`
+      : `Reporting has not been published yet. Please check back shortly.`}
+  </div></div>`;
+}
+
+/* =========================================================
+   Commentary helper
+   ========================================================= */
+function commentaryBlock(key,title){
+  const val = (DB.commentary[key]||"").replace(/"/g,"&quot;");
+  const ro = isEditor()? "" : "readonly";
+  return `<div class="card"><h3>${title}</h3>
+    <textarea class="commentary" ${ro} data-cmt="${key}" placeholder="${isEditor()?'Add commentary…':'No commentary provided.'}">${DB.commentary[key]||""}</textarea>
+  </div>`;
+}
+function wireCommentary(){
+  document.querySelectorAll("textarea[data-cmt]").forEach(t=>{
+    if(!isEditor()) return;
+    t.addEventListener("change",()=>{ DB.commentary[t.dataset.cmt]=t.value; saveDB(); toast("Commentary saved"); });
+  });
+}
+
+/* =========================================================
+   VIEW: Overview
+   ========================================================= */
+function kpi(label,id){
+  const am=val(id,"actual","month"), bm=val(id,"budget","month"), vm=am-bm;
+  const ay=val(id,"actual","ytd"), by=val(id,"budget","ytd"), vy=ay-by;
+  return `<div class="kpi">
+    <div class="k-label">${label}</div>
+    <div class="k-val">${fmt(am)}</div>
+    <div class="k-meta">Month vs bud <span class="k-var ${varClass(id,vm)}">${fmtSigned(vm)}</span> (${fmtPct(vm,bm)})</div>
+    <div class="k-meta">YTD ${fmt(ay)} · vs bud <span class="k-var ${varClass(id,vy)}">${fmtSigned(vy)}</span></div>
+  </div>`;
+}
+function viewOverview(){
+  const u=DB.settings.unit;
+  return `
+  <div class="page-title">Overview — ${MONTHS[MONTH]} ${DB.settings.fyLabel}</div>
+  <div class="page-sub">Figures in ${u}. Comparison vs budget: <span class="pill">${activeBudgetName()}</span></div>
+  <div class="kpis">
+    ${kpi("Total revenue","rev_total")}
+    ${kpi("Total OPEX","opex_total")}
+    ${kpi("EBITDA","ebitda")}
+    ${kpi("Cash position","bs_cash")}
+  </div>
+  <div class="grid2">
+    <div class="card"><h3>Revenue — actual vs budget (YTD)</h3><canvas id="ch-rev" height="180"></canvas></div>
+    <div class="card"><h3>OPEX by department — ${MONTHS[MONTH]} (YTD)</h3><canvas id="ch-opex" height="180"></canvas></div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h3>Cash trajectory (actual vs budget)</h3><canvas id="ch-cash" height="180"></canvas></div>
+    ${commentaryBlock("cmt_exec","Executive summary")}
+  </div>`;
+}
+function activeBudgetName(){ const b=DB.budgets.find(x=>x.id===DB.activeBudgetId); return b?b.name:"none selected"; }
+
+/* =========================================================
+   VIEW: Statement tables
+   ========================================================= */
+function viewStatement(stmt,title,cmtKey){
+  const rows = COA.filter(c=>c.stmt===stmt);
+  let body=""; let lastSection=null;
+  rows.forEach(c=>{
+    if(c.section!==lastSection){ body+=`<tr class="section"><td colspan="9">${c.section}</td></tr>`; lastSection=c.section; }
+    const am=val(c.id,"actual","month"), bm=val(c.id,"budget","month"), vm=am-bm;
+    const ay=val(c.id,"actual","ytd"), by=val(c.id,"budget","ytd"), vy=ay-by;
+    const cls=c.kind==="subtotal"?"subtotal":"";
+    body+=`<tr class="${cls}">
+      <td>${c.line}</td>
+      <td class="num">${fmt(am)}</td><td class="num">${fmt(bm)}</td>
+      <td class="num ${varClass(c.id,vm)}">${fmtSigned(vm)}</td>
+      <td class="num ${varClass(c.id,vm)}">${fmtPct(vm,bm)}</td>
+      <td class="num colsplit">${fmt(ay)}</td><td class="num">${fmt(by)}</td>
+      <td class="num ${varClass(c.id,vy)}">${fmtSigned(vy)}</td>
+      <td class="num ${varClass(c.id,vy)}">${fmtPct(vy,by)}</td>
+    </tr>`;
+  });
+  return `
+  <div class="page-title">${title} — ${MONTHS[MONTH]} ${DB.settings.fyLabel}</div>
+  <div class="page-sub">Figures in ${DB.settings.unit}. Budget: <span class="pill">${activeBudgetName()}</span></div>
+  <div class="card" style="overflow:auto">
+    <table class="fin">
+      <thead>
+        <tr><th rowspan="2">Line item</th><th class="grp" colspan="4">${MONTHS[MONTH]} (month)</th><th class="grp colsplit" colspan="4">Year to date</th></tr>
+        <tr><th>Actual</th><th>Budget</th><th>Var</th><th>Var%</th><th class="colsplit">Actual</th><th>Budget</th><th>Var</th><th>Var%</th></tr>
+      </thead>
+      <tbody>${body}</tbody>
+    </table>
+  </div>
+  ${commentaryBlock(cmtKey,"Commentary")}`;
+}
+
+/* =========================================================
+   VIEW: Cash bridge (waterfall)
+   ========================================================= */
+function viewBridge(){
+  return `
+  <div class="page-title">Cash bridge — YTD to ${MONTHS[MONTH]} ${DB.settings.fyLabel}</div>
+  <div class="page-sub">Opening cash, operating / investing / financing flows, closing cash. Figures in ${DB.settings.unit}.</div>
+  <div class="card"><canvas id="ch-bridge" height="150"></canvas></div>
+  <div class="grid2">
+    <div class="card"><h3>Month vs YTD flows</h3><canvas id="ch-cfbars" height="170"></canvas></div>
+    ${commentaryBlock("cmt_bridge","Cash commentary")}
+  </div>`;
+}
+
+/* =========================================================
+   VIEW: Enter actuals
+   ========================================================= */
+function viewActuals(){
+  const inputs = COA.filter(c=>c.kind==="input");
+  let html = `
+  <div class="page-title">Enter actuals — ${MONTHS[MONTH]} ${DB.settings.fyLabel}</div>
+  <div class="page-sub">Upload a filled actuals template, or key the figures manually below. Subtotals compute automatically. Figures in ${DB.settings.unit}.</div>
+
+  <div class="card"><h3>Option 1 — Upload from Excel</h3>
+    <div class="toolbar" style="margin-bottom:12px">
+      <button class="btn ghost sm" onclick="downloadActualsTemplate()">⬇ Download actuals template (.xlsx)</button>
+      <span class="muted" style="font-size:12px">Same line structure as the budget template. Fill only the months you want to import; blank columns are ignored.</span>
+    </div>
+    <div id="drop-act" class="dropzone">Drag a filled <b>.xlsx</b> here, or
+      <label style="color:var(--teal);font-weight:600;cursor:pointer"> browse<input id="file-act" type="file" accept=".xlsx,.xls" class="hidden"></label>
+      <div style="font-size:12px;margin-top:6px">Every month column with data overwrites that month's saved actuals (blank cells are skipped).</div>
+    </div>
+  </div>
+
+  <div class="section-head" style="border:0;margin:6px 0 2px">Option 2 — Key manually</div>
+  <div class="note">You are editing <b>${MONTHS[MONTH]}</b>. Switch month from the <b>Period</b> selector in the header.</div>`;
+
+  STMTS.forEach(stmt=>{
+    html += `<div class="card"><div class="section-head" style="margin-top:0">${stmt}</div>
+      <div class="entry-head"><div>Line item</div><div style="text-align:right">Actual (${MONTHS[MONTH]})</div><div style="text-align:right">Budget</div></div>`;
+    let lastSec=null;
+    COA.filter(c=>c.stmt===stmt).forEach(c=>{
+      if(c.section!==lastSec && stmt!=="Cash flow"){ html+=`<div class="section-head">${c.section}</div>`; lastSec=c.section; }
+      const bm = val(c.id,"budget","month");
+      if(c.kind==="subtotal"){
+        html += `<div class="entry-row sub"><div class="lbl">${c.line}</div>
+          <div class="calc" data-calc="${c.id}">${fmt(val(c.id,"actual","month"))}</div>
+          <div class="calc" style="color:var(--muted)">${fmt(bm)}</div></div>`;
+      } else {
+        const cur = actualRaw(c.id,MONTH);
+        html += `<div class="entry-row"><div class="lbl">${c.line}</div>
+          <input type="number" step="any" data-input="${c.id}" value="${cur!==0||hasActual(c.id)?cur:''}" placeholder="0" />
+          <div class="calc" style="color:var(--muted);font-weight:500">${fmt(bm)}</div></div>`;
+      }
+    });
+    html += `</div>`;
+  });
+  html += `<div style="height:70px"></div>
+   <div class="savebar"><span class="muted" id="dirty-note"></span>
+     <button class="btn ghost" onclick="render()">Reset edits</button>
+     <button class="btn" onclick="saveActuals()">Save ${MONTHS[MONTH]} actuals</button></div>`;
+  return html;
+}
+function hasActual(id){ const o=DB.actuals[fyKey(MONTH)]; return o && o[id]!=null; }
+function recalcEntry(){
+  document.querySelectorAll("[data-calc]").forEach(el=>{
+    const id=el.dataset.calc;
+    // temp compute using live inputs
+    el.textContent = fmt(liveVal(id));
+  });
+}
+function liveVal(id){
+  const c=BY_ID[id];
+  if(c.kind==="subtotal") return c.formula.reduce((a,[op,cid])=>op==="+"?a+liveVal(cid):a-liveVal(cid),0);
+  const el=document.querySelector(`[data-input="${id}"]`);
+  return el? (parseFloat(el.value)||0) : actualRaw(id,MONTH);
+}
+function saveActuals(){
+  const key=fyKey(MONTH); const obj={};
+  document.querySelectorAll("[data-input]").forEach(el=>{
+    const v=el.value.trim(); if(v!=="") obj[el.dataset.input]=parseFloat(v)||0;
+  });
+  DB.actuals[key]=obj; saveDB(); toast(MONTHS[MONTH]+" actuals saved");
+  buildBudgetSelect();
+}
+
+/* ---- Actuals via Excel ---- */
+function downloadActualsTemplate(){
+  const head=["ID","Statement","Section","Line item","Type","Good when",...MONTHS];
+  const data=[head];
+  COA.forEach(c=>{ data.push([c.id,c.stmt,c.section,c.line,c.kind,c.good||"", ...MONTHS.map(()=>null)]); });
+  const ws=XLSX.utils.aoa_to_sheet(data);
+  ws["!cols"]=[{wch:14},{wch:14},{wch:16},{wch:30},{wch:10},{wch:11},...MONTHS.map(()=>({wch:9}))];
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,"Actuals");
+  XLSX.writeFile(wb,"Ignion_actuals_template.xlsx");
+}
+function parseActualsWorkbook(file){
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      const wb=XLSX.read(new Uint8Array(e.target.result),{type:"array"});
+      const ws=wb.Sheets["Actuals"]||wb.Sheets["Budget"]||wb.Sheets[wb.SheetNames[0]];
+      const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});
+      let hr=-1;
+      for(let i=0;i<rows.length;i++){ if(rows[i] && String(rows[i][0]).trim().toUpperCase()==="ID"){ hr=i; break; } }
+      if(hr<0){ alert("Could not find the header row (column A must contain 'ID'). Use the provided template."); return; }
+      const header=rows[hr].map(x=>String(x||"").trim());
+      const monthCols={}; MONTHS.forEach((m,mi)=>{ const idx=header.findIndex(h=>h.toLowerCase()===m.toLowerCase()); if(idx>=0)monthCols[mi]=idx; });
+      // collect: perMonth[mi] = {lineId: value} for cells that contain a number
+      const perMonth={};
+      for(let i=hr+1;i<rows.length;i++){
+        const r=rows[i]; if(!r) continue; const id=String(r[0]||"").trim();
+        if(!id||!BY_ID[id]||BY_ID[id].kind!=="input") continue;
+        Object.entries(monthCols).forEach(([mi,col])=>{
+          const cell=r[col];
+          if(cell===null||cell===""||isNaN(parseFloat(cell))) return;
+          (perMonth[mi]=perMonth[mi]||{})[id]=parseFloat(cell);
+        });
+      }
+      const monthsFound=Object.keys(perMonth).map(Number).sort((a,b)=>a-b);
+      if(!monthsFound.length){ alert("No actuals found. Fill at least one month column for input lines (ID column intact)."); return; }
+      const list=monthsFound.map(mi=>MONTHS[mi]+" ("+Object.keys(perMonth[mi]).length+" lines)").join(", ");
+      if(!confirm("Import actuals for: "+list+"?\n\nFilled cells overwrite saved values for those months; blank cells keep existing values.")) return;
+      monthsFound.forEach(mi=>{
+        const key=fyKey(mi);
+        DB.actuals[key]=Object.assign({}, DB.actuals[key]||{}, perMonth[mi]);
+      });
+      MONTH=monthsFound[monthsFound.length-1]; DB.settings.lastMonth=MONTH;
+      saveDB(); buildMonthSelect(); render();
+      toast("Actuals imported for "+monthsFound.map(mi=>MONTHS[mi]).join(", "));
+    }catch(err){ alert("Could not read file: "+err.message); }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+/* =========================================================
+   VIEW: Budgets
+   ========================================================= */
+function viewBudgets(){
+  let rows = DB.budgets.map(b=>`<tr>
+     <td>${b.id===DB.activeBudgetId?'<span class="pill">active</span> ':''}${b.name}</td>
+     <td class="muted">${new Date(b.uploadedAt).toLocaleString()}</td>
+     <td>${countFilled(b)} lines</td>
+     <td style="text-align:right">
+       <button class="btn ghost sm" onclick="setActive('${b.id}')">Compare against</button>
+       <button class="btn sm" onclick="renameBudget('${b.id}')">Rename</button>
+       <button class="btn danger sm" onclick="delBudget('${b.id}')">Delete</button>
+     </td></tr>`).join("");
+  if(!DB.budgets.length) rows=`<tr><td colspan="4" class="muted" style="padding:18px">No budget versions yet.</td></tr>`;
+  return `
+  <div class="page-title">Budgets</div>
+  <div class="page-sub">Upload a filled budget template. Each upload is a separate version you can compare against.</div>
+  <div class="toolbar">
+    <button class="btn ghost" onclick="downloadTemplate()">⬇ Download blank template (.xlsx)</button>
+  </div>
+  <div class="card">
+    <div id="drop" class="dropzone">Drag a filled <b>.xlsx</b> here, or
+      <label style="color:var(--teal);font-weight:600;cursor:pointer"> browse<input id="file" type="file" accept=".xlsx,.xls" class="hidden"></label>
+      <div style="font-size:12px;margin-top:6px">Must follow the Ignion budget template (ID column intact).</div>
+    </div>
+  </div>
+  <div class="card"><h3>Versions</h3>
+    <table class="list"><thead><tr><th>Version</th><th>Uploaded</th><th>Coverage</th><th></th></tr></thead>
+    <tbody>${rows}</tbody></table>
+  </div>`;
+}
+function countFilled(b){ return COA.filter(c=>c.kind==="input" && b.values[c.id] && b.values[c.id].some(v=>v)).length; }
+function setActive(id){ DB.activeBudgetId=id; saveDB(); buildBudgetSelect(); render(); toast("Active budget updated"); }
+function renameBudget(id){ const b=DB.budgets.find(x=>x.id===id); const n=prompt("Budget version name:",b.name); if(n){b.name=n;saveDB();buildBudgetSelect();render();} }
+function delBudget(id){ if(!confirm("Delete this budget version?"))return; DB.budgets=DB.budgets.filter(x=>x.id!==id); if(DB.activeBudgetId===id)DB.activeBudgetId=DB.budgets[0]?.id||null; saveDB(); buildBudgetSelect(); render(); }
+
+function parseWorkbook(file){
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      const wb=XLSX.read(new Uint8Array(e.target.result),{type:"array"});
+      const ws=wb.Sheets["Budget"]||wb.Sheets[wb.SheetNames[0]];
+      const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});
+      // find header row containing "ID"
+      let hr=-1;
+      for(let i=0;i<rows.length;i++){ if(rows[i] && String(rows[i][0]).trim().toUpperCase()==="ID"){ hr=i; break; } }
+      if(hr<0){ alert("Could not find the header row (column A must contain 'ID'). Use the provided template."); return; }
+      const header=rows[hr].map(x=>String(x||"").trim());
+      const monthCols={}; MONTHS.forEach(m=>{ const idx=header.findIndex(h=>h.toLowerCase()===m.toLowerCase()); if(idx>=0)monthCols[m]=idx; });
+      const values={};
+      for(let i=hr+1;i<rows.length;i++){
+        const r=rows[i]; if(!r) continue; const id=String(r[0]||"").trim(); if(!id||!BY_ID[id])continue;
+        if(BY_ID[id].kind!=="input")continue;
+        values[id]=MONTHS.map(m=> monthCols[m]!=null ? (parseFloat(r[monthCols[m]])||0) : 0);
+      }
+      const filled=Object.keys(values).length;
+      if(!filled){ alert("No recognised line IDs found. Make sure the ID column is intact."); return; }
+      const name=prompt("Name this budget version:", "Budget "+new Date().toLocaleDateString());
+      if(name===null) return;
+      const id="b"+Date.now();
+      DB.budgets.push({id,name:name||("Budget "+DB.budgets.length+1),uploadedAt:Date.now(),values});
+      DB.activeBudgetId=id; saveDB(); buildBudgetSelect(); render(); toast("Budget '"+(name||'')+"' added ("+filled+" lines)");
+    }catch(err){ alert("Could not read file: "+err.message); }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+/* Build & download the blank template from the embedded COA */
+function downloadTemplate(){
+  const head=["ID","Statement","Section","Line item","Type","Good when",...MONTHS];
+  const data=[head];
+  COA.forEach(c=>{ data.push([c.id,c.stmt,c.section,c.line,c.kind,c.good||"", ...MONTHS.map(()=> c.kind==="input"?0:null)]); });
+  const ws=XLSX.utils.aoa_to_sheet(data);
+  ws["!cols"]=[{wch:14},{wch:14},{wch:16},{wch:30},{wch:10},{wch:11},...MONTHS.map(()=>({wch:9}))];
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,"Budget");
+  XLSX.writeFile(wb,"Ignion_budget_template.xlsx");
+}
+
+/* =========================================================
+   VIEW: Settings
+   ========================================================= */
+function viewSettings(){
+  const ed=DB.editors.map((u,i)=>userRow(u,i,"editors")).join("");
+  const vw=DB.viewers.length?DB.viewers.map((u,i)=>userRow(u,i,"viewers")).join(""):`<tr><td colspan="3" class="muted" style="padding:14px">No read-only users yet.</td></tr>`;
+  return `
+  <div class="page-title">Settings</div>
+  <div class="page-sub">Manage access, reporting period label, units, and data backups.</div>
+
+  <div class="note"><b>Security note.</b> This is a client-side gate suitable for a small trusted group. Passcodes and data live in the browser. For audited access control, deploy the backend version. Always change the default passcodes below.</div>
+
+  <div class="grid2">
+    <div class="card"><h3>Editors (write access)</h3>
+      <table class="list"><thead><tr><th>User</th><th>Passcode</th><th></th></tr></thead><tbody>${ed}</tbody></table>
+      <div style="margin-top:12px"><button class="btn ghost sm" onclick="addUser('editors')">+ Add editor</button></div>
+    </div>
+    <div class="card"><h3>Read-only users</h3>
+      <table class="list"><thead><tr><th>User</th><th>Passcode</th><th></th></tr></thead><tbody>${vw}</tbody></table>
+      <div style="margin-top:12px"><button class="btn ghost sm" onclick="addUser('viewers')">+ Add read-only user</button></div>
+    </div>
+  </div>
+
+  <div class="card"><h3>Reporting settings</h3>
+    <div class="field"><label>Fiscal year label</label><input id="set-fy" value="${DB.settings.fyLabel}"></div>
+    <div class="field"><label>Units</label><input id="set-unit" value="${DB.settings.unit}"></div>
+    <button class="btn sm" onclick="saveSettings()">Save settings</button>
+    <div class="muted" style="font-size:12px;margin-top:8px">Changing the fiscal year label starts a fresh set of monthly actuals under that label.</div>
+  </div>
+
+  <div class="card"><h3>Data backup</h3>
+    <p class="muted" style="margin-top:0">Local data is per-browser. Export a snapshot to back up or to share the same data with another user/device, then import it there.</p>
+    <button class="btn ghost sm" onclick="exportData()">⬇ Export all data (.json)</button>
+    <label class="btn sm" style="display:inline-block">⬆ Import data<input id="imp" type="file" accept=".json" class="hidden"></label>
+  </div>`;
+}
+function userRow(u,i,kind){
+  return `<tr>
+    <td><input data-u="${kind}:${i}:user" value="${u.user.replace(/"/g,'&quot;')}" style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px"></td>
+    <td><input data-u="${kind}:${i}:code" value="${u.code.replace(/"/g,'&quot;')}" style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px"></td>
+    <td style="text-align:right"><button class="btn danger sm" onclick="delUser('${kind}',${i})">Remove</button></td>
+  </tr>`;
+}
+function addUser(kind){ DB[kind].push({user:kind==="editors"?"New editor":"New viewer",code:"changeme"}); saveDB(); render(); }
+function delUser(kind,i){ if(kind==="editors"&&DB.editors.length<=1){alert("Keep at least one editor.");return;} DB[kind].splice(i,1); saveDB(); render(); }
+function persistUsers(){
+  document.querySelectorAll("[data-u]").forEach(el=>{
+    const [kind,i,f]=el.dataset.u.split(":"); if(DB[kind][i]) DB[kind][i][f]=el.value;
+  });
+  saveDB();
+}
+function saveSettings(){ DB.settings.fyLabel=document.getElementById("set-fy").value||"FY"; DB.settings.unit=document.getElementById("set-unit").value||""; saveDB(); buildMonthSelect(); toast("Settings saved"); render(); }
+function exportData(){ const blob=new Blob([JSON.stringify(DB,null,2)],{type:"application/json"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="ignion_reporting_data.json"; a.click(); }
+function importData(file){ const r=new FileReader(); r.onload=e=>{ try{ DB=Object.assign(defaultDB(),JSON.parse(e.target.result)); saveDB(); buildMonthSelect(); buildBudgetSelect(); render(); toast("Data imported"); }catch(err){ alert("Invalid file."); } }; r.readAsText(file); }
+
+/* =========================================================
+   Charts + post-render wiring
+   ========================================================= */
+function afterRender(){
+  wireCommentary();
+  if(TAB==="actuals"){
+    document.querySelectorAll("[data-input]").forEach(el=>el.addEventListener("input",recalcEntry));
+    const fa=document.getElementById("file-act"); if(fa)fa.onchange=e=>{ if(e.target.files[0])parseActualsWorkbook(e.target.files[0]); };
+    const dza=document.getElementById("drop-act");
+    if(dza){ ["dragover","dragenter"].forEach(ev=>dza.addEventListener(ev,e=>{e.preventDefault();dza.classList.add("drag");}));
+      ["dragleave","drop"].forEach(ev=>dza.addEventListener(ev,e=>{e.preventDefault();dza.classList.remove("drag");}));
+      dza.addEventListener("drop",e=>{ const file=e.dataTransfer.files[0]; if(file)parseActualsWorkbook(file); }); }
+  }
+  if(TAB==="budgets"){
+    const f=document.getElementById("file"); if(f)f.onchange=e=>{ if(e.target.files[0])parseWorkbook(e.target.files[0]); };
+    const dz=document.getElementById("drop");
+    if(dz){ ["dragover","dragenter"].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add("drag");}));
+      ["dragleave","drop"].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove("drag");}));
+      dz.addEventListener("drop",e=>{ const file=e.dataTransfer.files[0]; if(file)parseWorkbook(file); }); }
+  }
+  if(TAB==="settings"){
+    document.querySelectorAll("[data-u]").forEach(el=>el.addEventListener("change",persistUsers));
+    const imp=document.getElementById("imp"); if(imp)imp.onchange=e=>{ if(e.target.files[0])importData(e.target.files[0]); };
+  }
+  if(TAB==="overview"){ chartRevenue(); chartOpex(); chartCash(); }
+  if(TAB==="bridge"){ chartBridge(); chartCfBars(); }
+}
+const C={navy:"#0f2740",teal:"#1f7a8c",budget:"#b8c7ce",good:"#1a8c5a",bad:"#c0392b",grid:"#e2e8ec"};
+function cumSeries(id,src){ const out=[]; let s=0; for(let m=0;m<=MONTH;m++){ s+=(BY_ID[id].kind==="subtotal"? subAtMonth(id,src,m): rawAt(id,src,m)); out.push(s);} return out; }
+function rawAt(id,src,m){ return src==="actual"?actualRaw(id,m):budgetRaw(id,m); }
+function subAtMonth(id,src,m){ return BY_ID[id].formula.reduce((a,[op,cid])=>{ const v=BY_ID[cid].kind==="subtotal"?subAtMonth(cid,src,m):rawAt(cid,src,m); return op==="+"?a+v:a-v; },0); }
+function labels(){ return MONTHS.slice(0,MONTH+1); }
+
+function chartRevenue(){
+  const ctx=document.getElementById("ch-rev"); if(!ctx)return;
+  charts.rev=new Chart(ctx,{type:"line",data:{labels:labels(),datasets:[
+    {label:"Actual (YTD)",data:cumSeries("rev_total","actual"),borderColor:C.teal,backgroundColor:"rgba(31,122,140,.1)",fill:true,tension:.25,borderWidth:2.5},
+    {label:"Budget (YTD)",data:cumSeries("rev_total","budget"),borderColor:C.budget,borderDash:[5,4],fill:false,tension:.25,borderWidth:2}
+  ]},options:baseOpts()});
+}
+function chartCash(){
+  const ctx=document.getElementById("ch-cash"); if(!ctx)return;
+  const a=[],b=[]; for(let m=0;m<=MONTH;m++){ a.push(actualRaw("bs_cash",m)); b.push(budgetRaw("bs_cash",m)); }
+  charts.cash=new Chart(ctx,{type:"line",data:{labels:labels(),datasets:[
+    {label:"Actual cash",data:a,borderColor:C.navy,backgroundColor:"rgba(15,39,64,.08)",fill:true,tension:.25,borderWidth:2.5},
+    {label:"Budget cash",data:b,borderColor:C.budget,borderDash:[5,4],fill:false,tension:.25,borderWidth:2}
+  ]},options:baseOpts()});
+}
+function chartOpex(){
+  const ctx=document.getElementById("ch-opex"); if(!ctx)return;
+  const deps=["opex_sales","opex_mktg","opex_ops","opex_eng","opex_edl","opex_tech","opex_ga"];
+  charts.opex=new Chart(ctx,{type:"bar",data:{labels:deps.map(d=>BY_ID[d].line.replace("OPEX – ","")),datasets:[
+    {label:"Actual YTD",data:deps.map(d=>val(d,"actual","ytd")),backgroundColor:C.teal},
+    {label:"Budget YTD",data:deps.map(d=>val(d,"budget","ytd")),backgroundColor:C.budget}
+  ]},options:baseOpts()});
+}
+function chartBridge(){
+  const ctx=document.getElementById("ch-bridge"); if(!ctx)return;
+  const open=val("cf_open","actual","ytd");
+  const op=val("cf_op","actual","ytd"), inv=val("cf_inv","actual","ytd"), fin=val("cf_fin","actual","ytd");
+  const close=open+op+inv+fin;
+  // waterfall via floating bars
+  const steps=[["Opening",0,open,C.navy],];
+  let run=open;
+  [["Operating",op],["Investing",inv],["Financing",fin]].forEach(([lab,v])=>{ const start=run; run+=v; steps.push([lab,Math.min(start,run),Math.max(start,run), v>=0?C.good:C.bad]); });
+  steps.push(["Closing",0,close,C.navy]);
+  charts.bridge=new Chart(ctx,{type:"bar",data:{labels:steps.map(s=>s[0]),datasets:[{
+    data:steps.map(s=>[s[1],s[2]]), backgroundColor:steps.map(s=>s[3]), borderRadius:4
+  }]},options:Object.assign(baseOpts(),{plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>{const v=c.raw;return fmt(v[1]-v[0]);}}}}})});
+}
+function chartCfBars(){
+  const ctx=document.getElementById("ch-cfbars"); if(!ctx)return;
+  const ids=["cf_op","cf_inv","cf_fin"];
+  charts.cfb=new Chart(ctx,{type:"bar",data:{labels:ids.map(i=>BY_ID[i].line.replace(" cash flow","")),datasets:[
+    {label:MONTHS[MONTH],data:ids.map(i=>val(i,"actual","month")),backgroundColor:C.teal},
+    {label:"YTD",data:ids.map(i=>val(i,"actual","ytd")),backgroundColor:C.navy}
+  ]},options:baseOpts()});
+}
+function baseOpts(){ return {responsive:true,maintainAspectRatio:true,plugins:{legend:{labels:{boxWidth:12,font:{size:11}}}},scales:{x:{grid:{display:false},ticks:{font:{size:11}}},y:{grid:{color:C.grid},ticks:{font:{size:11},callback:v=>v.toLocaleString("en-US")}}}}; }
+
+/* =========================================================
+   Boot
+   ========================================================= */
+(function boot(){
+  if(restoreSession()) startApp();
+  document.getElementById("li-code").addEventListener("keydown",e=>{ if(e.key==="Enter")doLogin(); });
+  document.getElementById("li-user").addEventListener("keydown",e=>{ if(e.key==="Enter")document.getElementById("li-code").focus(); });
+})();
+</script>
+</body>
+</html>
